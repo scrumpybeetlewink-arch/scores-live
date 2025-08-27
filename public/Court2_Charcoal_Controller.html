@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>JoyScores — Court 2 (Controller · Charcoal)</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="charcoal.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">JOY<strong>SCORES</strong></div>
+        <span class="tag">Court 2</span>
+      </div>
+      <div class="head-controls">
+        <label for="setCount">Sets:</label>
+        <select id="setCount" class="select">
+          <option value="3" selected>Best of 3</option>
+          <option value="5">Best of 5</option>
+        </select>
+        <div id="last" class="last">Last: —</div>
+      </div>
+    </header>
+
+    <div class="main">
+      <section class="scorecol">
+        <div class="row">
+          <div class="names">
+            <div class="player">
+              <span id="flag1a" class="flag">🇪🇸</span>
+              <input id="name1a" class="pname" type="text" value="PLAYER A" oninput="syncLabels(); saveState();"/>
+            </div>
+            <div class="player">
+              <span id="flag1b" class="flag">🇲🇽</span>
+              <input id="name1b" class="pname" type="text" value="PLAYER B" oninput="syncLabels(); saveState();"/>
+            </div>
+          </div>
+          <div id="sets1" class="sets"></div>
+          <div class="points" id="p1points">0</div>
+        </div>
+        <div class="row">
+          <div class="names">
+            <div class="player">
+              <span id="flag2a" class="flag">🇦🇷</span>
+              <input id="name2a" class="pname" type="text" value="PLAYER C" oninput="syncLabels(); saveState();"/>
+            </div>
+            <div class="player">
+              <span id="flag2b" class="flag">🇺🇾</span>
+              <input id="name2b" class="pname" type="text" value="PLAYER D" oninput="syncLabels(); saveState();"/>
+            </div>
+          </div>
+          <div id="sets2" class="sets"></div>
+          <div class="points" id="p2points">0</div>
+        </div>
+
+        <div class="dock">
+          <div class="team">
+            <div class="label" id="label1">PLAYER A / PLAYER B</div>
+            <div>
+              <button class="bigbtn" onclick="point('p1',-1)">−</button>
+              <button class="bigbtn" onclick="point('p1',+1)">+</button>
+            </div>
+          </div>
+          <div class="team">
+            <div class="label" id="label2">PLAYER C / PLAYER D</div>
+            <div>
+              <button class="bigbtn" onclick="point('p2',-1)">−</button>
+              <button class="bigbtn" onclick="point('p2',+1)">+</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="toolcol">
+        <div class="card">
+          <strong>Countries</strong>
+          <div class="row2">
+            <div>
+              <label for="search1a">Team 1 — Player A</label>
+              <input id="search1a" class="input" type="search" placeholder="Search country or code…" oninput="filterCountries('1a',this.value)"/>
+              <select id="country1a" class="select2" onchange="setPlayerCountry('1a',this.value)"></select>
+            </div>
+            <div>
+              <label for="search1b">Team 1 — Player B</label>
+              <input id="search1b" class="input" type="search" placeholder="Search country or code…" oninput="filterCountries('1b',this.value)"/>
+              <select id="country1b" class="select2" onchange="setPlayerCountry('1b',this.value)"></select>
+            </div>
+          </div>
+          <div class="row2">
+            <div>
+              <label for="search2a">Team 2 — Player C</label>
+              <input id="search2a" class="input" type="search" placeholder="Search country or code…" oninput="filterCountries('2a',this.value)"/>
+              <select id="country2a" class="select2" onchange="setPlayerCountry('2a',this.value)"></select>
+            </div>
+            <div>
+              <label for="search2b">Team 2 — Player D</label>
+              <input id="search2b" class="input" type="search" placeholder="Search country or code…" oninput="filterCountries('2b',this.value)"/>
+              <select id="country2b" class="select2" onchange="setPlayerCountry('2b',this.value)"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="display:none"></div>
+      </aside>
+    </div>
+
+    <footer class="card" style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px">
+      <button class="btn" onclick="resetGame()">Reset Game</button>
+      <button class="btn" onclick="newMatch()">New Match</button>
+      <button class="btn" onclick="swapSides()">Swap Sides</button>
+    </footer>
+  </div>
+
+<script>
+'use strict';
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {"apiKey":"AIzaSyCidHxADKPvqYBJHnMuu1hcQZ6TcsE3sOU","authDomain":"joyscores-fc3c4.firebaseapp.com","projectId":"joyscores-fc3c4","storageBucket":"joyscores-fc3c4.firebasestorage.app","messagingSenderId":"359876693748","appId":"1:359876693748:web:1777fe6de0bcd5174998a1"};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+firebase.auth().signInAnonymously().catch(console.error);
+
+// helpers
+function ccToEmoji(cc){ cc=(cc||'').toUpperCase(); return cc.replace(/./g,c=>String.fromCodePoint(127397+c.charCodeAt(0))); }
+function filterCountries(slot, q){
+  const sel=document.getElementById('country'+slot);
+  const L=[["MY","Malaysia"],["ES","Spain"],["MX","Mexico"],["AR","Argentina"],["UY","Uruguay"]]
+    .filter(([cc,name])=>!q||name.toLowerCase().includes(q.toLowerCase())||cc.toLowerCase().includes(q.toLowerCase()));
+  sel.innerHTML=L.map(([cc,name])=>`<option value="${cc}">${cc} — ${name}</option>`).join('');
+}
+function setPlayerCountry(slot, cc){
+  document.getElementById('flag'+slot).textContent = ccToEmoji(cc||'MY');
+  syncLabels(); saveState();
+}
+
+// state
+const STORAGE_KEY='joyscores_live_court2';
+const WIN_G=6, MARGIN=2;
+let state={ maxSets:3, setIndex:0, sets:{p1:[0,0,0], p2:[0,0,0]}, points:{p1:0,p2:0}, tiebreak:false, tb:{p1:0,p2:0} };
+
+function pointLabel(v){ return ['0','15','30','40'][v]||'Ad'; }
+function teamLine(teamIdx){
+  const a=document.getElementById('name'+teamIdx+'a').value.trim()||'—';
+  const b=document.getElementById('name'+teamIdx+'b').value.trim()||'—';
+  const fa=document.getElementById('flag'+teamIdx+'a').textContent||'';
+  const fb=document.getElementById('flag'+teamIdx+'b').textContent||'';
+  return (fa+" "+a+" / "+fb+" "+b).replace(/\\s+/g,' ').trim();
+}
+
+function buildSets(){
+  const s1=document.getElementById('sets1'), s2=document.getElementById('sets2');
+  s1.innerHTML=''; s2.innerHTML='';
+  ['p1','p2'].forEach(p=>{ state.sets[p].length=state.maxSets; for(let i=0;i<state.maxSets;i++){ if(state.sets[p][i]==null) state.sets[p][i]=0; } });
+  for(let i=0;i<state.maxSets;i++){
+    const a=document.createElement('div'); a.className='set'; a.id='p1s'+(i+1); a.textContent=state.sets.p1[i]; s1.appendChild(a);
+    const b=document.createElement('div'); b.className='set'; b.id='p2s'+(i+1); b.textContent=state.sets.p2[i]; s2.appendChild(b);
+  }
+  s1.style.setProperty('--sets-count', String(state.maxSets));
+  s2.style.setProperty('--sets-count', String(state.maxSets));
+  updateUI();
+}
+
+function updateUI(){
+  for(let i=1;i<=state.maxSets;i++){
+    ['p1','p2'].forEach(p=>{
+      const el=document.getElementById(p+'s'+i);
+      if(el) el.classList.toggle('active', i-1===state.setIndex);
+    });
+  }
+  for(let i=0;i<state.maxSets;i++){
+    ['p1','p2'].forEach(p=>{
+      const el=document.getElementById(p+'s'+(i+1));
+      if(el) el.textContent=state.sets[p][i];
+    });
+  }
+  const p1=document.getElementById('p1points'), p2=document.getElementById('p2points');
+  if(state.tiebreak){ p1.textContent='TB '+state.tb.p1; p2.textContent='TB '+state.tb.p2; p1.classList.add('small'); p2.classList.add('small'); }
+  else { p1.textContent=pointLabel(state.points.p1); p2.textContent=pointLabel(state.points.p2); p1.classList.remove('small'); p2.classList.remove('small'); }
+  document.getElementById('label1').textContent=teamLine(1);
+  document.getElementById('label2').textContent=teamLine(2);
+}
+
+// Firestore sync
+const docRef = db.collection('courts').doc('court2');
+function saveState(){ 
+  try { 
+    const payload = {
+      labels: { team1: teamLine(1), team2: teamLine(2) },
+      points: { p1: state.points.p1, p2: state.points.p2, tiebreak: state.tiebreak, tb: {p1: state.tb.p1, p2: state.tb.p2} },
+      sets: { p1: state.sets.p1, p2: state.sets.p2, index: state.setIndex },
+      ts: Date.now()
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    docRef.set(payload, {merge: true});
+    const last=document.getElementById('last'); if(last) last.textContent = 'Last: '+ new Date().toLocaleTimeString();
+  } catch(e){ console.error(e); }
+}
+
+function syncLabels(){ saveState(); }
+
+function clearPoints(){ state.points.p1=0; state.points.p2=0; state.tiebreak=false; state.tb.p1=0; state.tb.p2=0; }
+
+function checkSetWin(){
+  const i=state.setIndex, g1=state.sets.p1[i], g2=state.sets.p2[i];
+  if((g1>=WIN_G || g2>=WIN_G)){
+    if(Math.abs(g1-g2)>=MARGIN || g1===7 || g2===7){
+      if(state.setIndex<state.maxSets-1){ state.setIndex++; clearPoints(); }
+      else { clearPoints(); }
+    }
+  }
+  updateUI(); saveState();
+}
+
+function awardGame(winner){
+  const i=state.setIndex;
+  state.sets[winner][i]+=1;
+  clearPoints();
+  state.tiebreak=false;
+  checkSetWin();
+}
+
+function maybeTB(){
+  const i=state.setIndex;
+  if(state.sets.p1[i]===6 && state.sets.p2[i]===6){ state.tiebreak=true; }
+}
+
+function point(side,dir){
+  if(state.tiebreak){
+    state.tb[side]=Math.max(0, state.tb[side]+(dir>0?1:-1));
+    const a=state.tb.p1, b=state.tb.p2;
+    if((a>=7||b>=7) && Math.abs(a-b)>=2) awardGame(a>b?'p1':'p2');
+    updateUI(); saveState(); return;
+  }
+  let me=state.points[side]; const opp=side==='p1'?'p2':'p1'; const ov=state.points[opp];
+  if(dir>0){
+    if(me<=2) me++;
+    else if(me===3){
+      if(ov<3){ awardGame(side); return; }
+      else if(ov===3) me=4;
+      else if(ov===4){ state.points[opp]=3; me=3; }
+    } else if(me===4){ awardGame(side); return; }
+  } else { if(me>0) me--; }
+  state.points[side]=me; maybeTB(); updateUI(); saveState();
+}
+
+function resetGame(){ clearPoints(); updateUI(); saveState(); }
+function newMatch(){ state.setIndex=0; state.sets={p1:Array(state.maxSets).fill(0), p2:Array(state.maxSets).fill(0)}; clearPoints(); buildSets(); saveState(); }
+function changeMax(v){ state.maxSets=(parseInt(v,10)===5?5:3); newMatch(); }
+function swapSides(){
+  ['a','b'].forEach(slot=>{
+    const n1=document.getElementById('name1'+slot), n2=document.getElementById('name2'+slot);
+    const t=n1.value; n1.value=n2.value; n2.value=t;
+    const f1=document.getElementById('flag1'+slot), f2=document.getElementById('flag2'+slot);
+    const tf=f1.textContent; f1.textContent=f2.textContent; f2.textContent=tf;
+  });
+  syncLabels(); saveState();
+}
+
+document.getElementById('setCount').addEventListener('change', e=>changeMax(e.target.value));
+buildSets();
+</script>
+</body>
+</html>

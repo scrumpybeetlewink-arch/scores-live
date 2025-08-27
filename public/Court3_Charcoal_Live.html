@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>JoyScores — Court 3 (Live · Charcoal)</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="charcoal.css">
+  <style>
+    .livewrap{padding:16px}
+    .teamline{font-weight:900; font-size: clamp(24px, 4.5vh, 44px); margin:8px 0}
+    .bigpts{font-weight:900; font-size: clamp(40px, 8vh, 80px); color: var(--accent, #8fd3ff)}
+    .setsRow{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .setBox{min-width:64px; min-height:64px; display:flex; align-items:center; justify-content:center;
+            border:1px solid rgba(255,255,255,.14); border-radius:10px; font-weight:900; font-size: clamp(28px, 5vh, 52px)}
+  </style>
+</head>
+<body>
+  <main class="livewrap">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">JOY<strong>SCORES</strong></div>
+        <span class="tag">Court 3 · Live</span>
+      </div>
+      <div class="last" id="last">Waiting for controller…</div>
+    </header>
+
+    <section class="card">
+      <div class="row oneLine">
+        <div id="l_team1" class="teamline">—</div>
+        <div class="setsRow" id="l_sets1"></div>
+        <div class="bigpts" id="l_p1">0</div>
+      </div>
+
+      <div class="row oneLine" style="margin-top:12px">
+        <div id="l_team2" class="teamline">—</div>
+        <div class="setsRow" id="l_sets2"></div>
+        <div class="bigpts" id="l_p2">0</div>
+      </div>
+    </section>
+  </main>
+
+<script>
+'use strict';
+const STORAGE_KEY='joyscores_live_court3';
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {"apiKey":"AIzaSyCidHxADKPvqYBJHnMuu1hcQZ6TcsE3sOU","authDomain":"joyscores-fc3c4.firebaseapp.com","projectId":"joyscores-fc3c4","storageBucket":"joyscores-fc3c4.firebasestorage.app","messagingSenderId":"359876693748","appId":"1:359876693748:web:1777fe6de0bcd5174998a1"};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+firebase.auth().signInAnonymously().catch(console.error);
+
+const docRef = db.collection('courts').doc('court3');
+
+function applyState(s){
+  if(!s) return;
+  document.getElementById('l_team1').textContent = s.labels?.team1 || '—';
+  document.getElementById('l_team2').textContent = s.labels?.team2 || '—';
+  document.getElementById('l_p1').textContent = s.points?.tiebreak ? 'TB '+(s.points?.tb?.p1||0) : label(s.points?.p1);
+  document.getElementById('l_p2').textContent = s.points?.tiebreak ? 'TB '+(s.points?.tb?.p2||0) : label(s.points?.p2);
+  renderSets('l_sets1', s.sets?.p1 || [], s.sets?.index||0);
+  renderSets('l_sets2', s.sets?.p2 || [], s.sets?.index||0);
+  const last=document.getElementById('last');
+  if(last && s.ts){ const d=new Date(s.ts); last.textContent='Updated '+d.toLocaleTimeString(); }
+}
+function label(v){ return ['0','15','30','40','Ad'][Math.max(0,Math.min(4, v||0))]; }
+function renderSets(id, arr, idx){ const box=document.getElementById(id); box.innerHTML=''; arr.forEach((n,i)=>{ const d=document.createElement('div'); d.className='setBox'; if(i===idx) d.style.background='rgba(255,255,255,.08)'; d.textContent=n; box.appendChild(d); }); }
+
+docRef.onSnapshot((snap)=>{
+  if(snap.exists){ const s=snap.data(); localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); applyState(s); }
+});
+
+function pullLocal(){
+  try{ const raw=localStorage.getItem(STORAGE_KEY); const s=raw?JSON.parse(raw):null; applyState(s); }catch(e){}
+}
+pullLocal();
+</script>
+</body>
+</html>
